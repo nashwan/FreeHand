@@ -5,7 +5,8 @@ The first sign-in registers this app with `client_id=dynamic_agent_client`; Open
 the user and workspace, which every later sign-in and refresh uses. The access token is a Bearer token for the normal
 `api.openai.com/v1/responses` endpoint and draws on the user's ChatGPT plan usage.
 
-Credentials live in $FREEHAND_HOME/auth.json (default ~/.freehand), written atomically with mode 0600. Tokens are never
+Credentials live in auth.json under FREEHAND_AUTH_HOME when set, otherwise under FREEHAND_HOME (default ~/.freehand).
+The file is written atomically with mode 0600. Tokens are never
 logged or printed. Standard library only, Python 3.9+.
 """
 from __future__ import annotations
@@ -133,7 +134,8 @@ class Store:
 
     def __init__(self, root: Path | None = None) -> None:
         self.root = Path(root) if root else home()
-        self.path = self.root / "auth.json"
+        override = os.environ.get("FREEHAND_AUTH_HOME") if root is None else None
+        self.path = (Path(override) if override else self.root) / "auth.json"
 
     def load(self) -> dict[str, Any]:
         try:
@@ -145,7 +147,7 @@ class Store:
         return data
 
     def _write_private(self, path: Path, text: str) -> None:
-        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -206,8 +208,8 @@ class Store:
     @contextlib.contextmanager
     def _locked(self) -> Iterator[None]:
         """Serialize refreshes across processes: refresh tokens rotate, and a race invalidates one of them."""
-        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with open(self.root / "auth.lock", "a") as f:
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(self.path.with_name("auth.lock"), "a") as f:
             if fcntl:
                 fcntl.flock(f, fcntl.LOCK_EX)
             try:

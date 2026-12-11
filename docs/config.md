@@ -1,6 +1,9 @@
 # Configuration
 
-Freehand keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
+Freehand keeps its settings and sessions under `~/.freehand/` (or `$FREEHAND_HOME`).
+Set `FREEHAND_AUTH_HOME` to put only `auth.json` and its refresh lock `auth.lock` in another directory.
+Use the same directory for every process sharing a login so they take the same lock.
+Link the directory if needed, not the file: refresh atomically replaces `auth.json`.
 
 | Path | Contents |
 |---|---|
@@ -387,7 +390,8 @@ numbers and usage totals remain cumulative. `max_cost_usd` still limits the tota
 
 | Variable | Meaning |
 |---|---|
-| `FREEHAND_HOME` | where all of the above lives, instead of `~/.freehand` |
+| `FREEHAND_HOME` | home for settings, sessions and the default credential store |
+| `FREEHAND_AUTH_HOME` | optional directory for `auth.json` and `auth.lock` only |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | API keys; any other name can be set with `api_key_env` |
 | `VISUAL`, `EDITOR` | the editor `/context` and Ctrl-G open |
 | `FREEHAND_INSTALL_SPEC` | for `install.sh`: what to install instead of the GitHub source, such as a local checkout |

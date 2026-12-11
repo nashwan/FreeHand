@@ -397,7 +397,13 @@ def cmd_models(args: argparse.Namespace) -> int:
         print('This provider has no address of its own: set "api_base" in config.json.', file=sys.stderr)
         return 1
     try:
-        if name == providers.RESPONSES and not gw and auth.Store().has_login():
+        if os.environ.get("FREEHAND_AUTH_HOME"):
+            # Shared sign-ins follow the same endpoint and credential rules as model requests.
+            plan = not gw and runtime.plan_signs({"provider": name, "api_base": base, "api_key_env": env,
+                                                 "auth": settings.get("auth") if mine else None})
+        else:
+            plan = name == providers.RESPONSES and not gw and auth.Store().has_login()
+        if plan:
             # Not shortened: the server rotates the refresh token before it answers, so a refresh cut off at 5 s
             # leaves a retired token behind and the next refresh signs the person out.
             token = auth.Store().access_token()
@@ -1039,8 +1045,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     row(prob is None, "credentials",
         "configured" if prob is None else "not configured — run `freehand login` or set an API key")
     home = auth.home()
-    for fname in ("auth.json", "web.json"):
-        fp = home / fname
+    for fp in (auth.Store().path, home / "web.json"):
+        fname = fp.name
         if fp.exists():
             mode = stat.S_IMODE(fp.stat().st_mode)
             safe = (mode & 0o077) == 0

@@ -179,3 +179,75 @@ def test_the_home_is_private_to_its_owner_even_if_an_older_version_left_it_open(
     monkeypatch.setenv("FREEHAND_HOME", str(old))
     auth.home()
     assert stat.S_IMODE(old.stat().st_mode) == 0o700
+
+
+def test_auth_home_shares_atomic_refresh_and_lock_across_worker_homes(fake_auth, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    shared = tmp_path / "shared"
+    signed_in_store(shared, expires_in=0)
+    workers = [tmp_path / name for name in ("first", "second")]
+    stores = []
+    for worker in workers:
+        worker.mkdir()
+        (worker / "auth").symlink_to(shared, target_is_directory=True)
+        monkeypatch.setenv("FREEHAND_HOME", str(worker))
+        monkeypatch.setenv("FREEHAND_AUTH_HOME", str(worker / "auth"))
+        store = auth.Store()
+        store.host_id()
+        stores.append(store)
+
+    expired_read = Barrier(2)
+
+    def rendezvous(active):
+        def synced_active():
+            account = active()
+            expired_read.wait(timeout=5)
+            return account
+        return synced_active
+
+    for store in stores:
+        monkeypatch.setattr(store, "active", rendezvous(store.active))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(auth.Store.access_token, stores)) == ["access-1", "access-1"]
+
+    assert len(fake_auth.forms) == 1
+    assert auth.Store(shared).active()["refresh_token"] == "refresh-1"
+    assert (shared / "auth.lock").is_file()
+    assert not (shared / "host_id").exists()
+    for worker in workers:
+        assert (worker / "auth").is_symlink()
+        assert {p.name for p in worker.iterdir()} == {"auth", "host_id"}
+
+
+def test_models_with_shared_auth_uses_login_only_for_the_standard_route(tmp_path, monkeypatch, capsys):
+    import argparse
+    from freehand import cli, session
+
+    shared = tmp_path / "shared"
+    signed_in_store(shared)
+    monkeypatch.setenv("FREEHAND_AUTH_HOME", str(shared))
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture-env")
+    cfg = {"provider": "openai-responses"}
+    monkeypatch.setattr(session, "load_settings", lambda: cfg)
+    calls = []
+
+    def list_models(token, base):
+        calls.append((token, base))
+        return [{"slug": "gpt-fixture", "name": "gpt-fixture"}]
+
+    monkeypatch.setattr(auth, "list_models", list_models)
+    monkeypatch.setattr(session, "refresh_models", lambda *args, **kwargs: [])
+    args = argparse.Namespace(provider="openai-responses", sync=False)
+
+    assert cli.cmd_models(args) == 0
+    assert calls[-1][0] == "access-0"
+    cfg["api_base"] = "http://127.0.0.1:1/v1"
+    assert cli.cmd_models(args) == 0
+    assert calls[-1] == ("fixture-env", cfg["api_base"])
+    del cfg["api_base"]
+    (shared / "auth.json").unlink()
+    assert cli.cmd_models(args) == 0
+    assert calls[-1][0] == "fixture-env"
+    assert capsys.readouterr().out.splitlines() == ["gpt-fixture"] * 3

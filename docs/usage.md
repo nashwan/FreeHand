@@ -28,10 +28,11 @@ freehand gc               # reclaim disk space under ~/.freehand (--days 30, --d
 freehand update           # upgrade with whichever tool installed Freehand
 ```
 
-Without a ChatGPT sign-in, the OpenAI API key is used: `OPENAI_API_KEY`, or the one saved with
+For standard OpenAI Responses in automatic mode, a ChatGPT sign-in wins, including when
+`FREEHAND_AUTH_HOME` points to a shared login. Without a ChatGPT sign-in, the OpenAI API key is used: `OPENAI_API_KEY`, or the one saved with
 `freehand login openai`. With nothing to sign in with, an interactive session opens on the choices (continue with
 ChatGPT, paste an OpenAI or an Anthropic API key, or how to set up a gateway or a local server) and sends nothing
-until one is there; a pasted key is typed unseen and kept in `~/.freehand/auth.json` only. `/login` brings the same
+until one is there; a pasted key is typed unseen and kept only in the configured `auth.json`. `/login` brings the same
 list back at any time.
 
 ## Providers
@@ -50,7 +51,7 @@ first-party harness scoring higher.
 
 `"provider": "anthropic"` in `~/.freehand/config.json` makes a provider the default, and so does
 `freehand login anthropic --default`. The first credential you add decides it by itself. A saved key is kept in
-`~/.freehand/auth.json`, which only your account can read; a key in the environment is passed on to commands.
+`auth.json`, which only your account can read; a key in the environment is passed on to commands.
 Every setting is in [config.md](config.md).
 
 ## In a session
@@ -343,7 +344,7 @@ is off when the working directory is your home directory.
 
 | Path | Contents |
 |---|---|
-| `~/.freehand/auth.json` | credentials (mode 0600): the ChatGPT sign-in and saved API keys |
+| `~/.freehand/auth.json` | default location for credentials (mode 0600), overridden by `FREEHAND_AUTH_HOME` |
 | `~/.freehand/config.json` | your settings: every key is in [config.md](config.md) |
 | `~/.freehand/AGENTS.md` | your own instructions for every session |
 | `~/.freehand/skills/` | your skills |

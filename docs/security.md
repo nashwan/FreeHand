@@ -23,8 +23,8 @@ boundary around Freehand, and inside it every decision is the model's.
   Files your `.gitignore` excludes, files over 1 MB, dependency and cache folders (`node_modules`, `.venv`, ...),
   anything outside the working directory and anything sent over the network are not covered.
 - **Local files.** `~/.freehand` is private to you (mode 0700). Credentials (the sign-in and saved API keys) are
-  stored in `~/.freehand/auth.json` (mode 0600). Commands run as you, so they can read it too. Sessions in `~/.freehand/sessions/` are plain text and contain
-  everything the model saw, including any secret a command printed.
+  stored in `auth.json` (mode 0600), in `FREEHAND_AUTH_HOME` when set and in the Freehand home otherwise.
+  Commands run as you, so they can read it too. Sessions are plain text and contain everything the model saw, including any secret a command printed.
 - **The browser interface is local.** `freehand web` listens on 127.0.0.1 and answers only requests that carry the
   token in the address it prints. Whoever has that address while it runs can run commands as you.
 - **MCP servers are yours.** They come from your own `config.json` or, in ACP sessions, from the connected client,
